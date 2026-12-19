@@ -111,6 +111,19 @@ const setOutputs = async (result) => {
 		totalTokens: usage?.totalTokens
 	};
 };
+const BILLING_PATTERN = /additional usage is off|usage beyond what's included|usage limit|billing/iu;
+/**
+* Builds the failure message for a non-zero agent run. It carries the agent's
+* own error so the failing annotation names the cause, and it says when the
+* cause is Cursor billing, which no change to the pull request can fix.
+*/
+const failureMessage = (result) => {
+	const reason = result.stderr.trim().split("\n")[0]?.trim() ?? "";
+	const base = `cursor-agent exited with code ${result.exitCode}`;
+	if (!reason) return `${base}. See the job summary for details.`;
+	if (BILLING_PATTERN.test(result.stderr)) return `${base}: ${reason}. Cursor refused the run for billing or usage limits, not because of this pull request. A Cursor team admin must raise the limit or turn on additional usage, then re-run this job.`;
+	return `${base}: ${reason}. See the job summary for details.`;
+};
 const maskSecret = (apiKey) => setSecret(apiKey);
 //#endregion
 //#region src/runner.ts
@@ -258,7 +271,7 @@ const run = async () => {
 		const outputs = await setOutputs(result);
 		if (outputs.exitCode !== 0) {
 			code = outputs.exitCode;
-			setFailed(`cursor-agent exited with code ${outputs.exitCode}. See the job summary for details.`);
+			setFailed(failureMessage(result));
 		}
 	} catch (error) {
 		code = 1;

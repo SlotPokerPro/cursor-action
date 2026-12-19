@@ -19,7 +19,8 @@ mock.module("@actions/core", () => ({
   summary: mockSummaryChain,
 }));
 
-const { setOutputs, maskSecret } = await import("../src/output");
+const { failureMessage, setOutputs, maskSecret } =
+  await import("../src/output");
 
 describe("setOutputs", () => {
   beforeEach(() => {
@@ -188,5 +189,37 @@ describe("maskSecret", () => {
   it("calls setSecret with the api key", () => {
     maskSecret("my-secret-key");
     expect(mockSetSecret).toHaveBeenCalledWith("my-secret-key");
+  });
+});
+
+describe("failureMessage", () => {
+  it("keeps the generic message when the agent gave no reason", () => {
+    expect(failureMessage({ exitCode: 1, stderr: "", stdout: "" })).toBe(
+      "cursor-agent exited with code 1. See the job summary for details."
+    );
+  });
+
+  it("includes the agent's first error line", () => {
+    expect(
+      failureMessage({
+        exitCode: 1,
+        stderr: "Model not found\nmore",
+        stdout: "",
+      })
+    ).toBe(
+      "cursor-agent exited with code 1: Model not found. See the job summary for details."
+    );
+  });
+
+  it("names the billing cause when usage is off", () => {
+    const message = failureMessage({
+      exitCode: 1,
+      stderr:
+        "Additional usage is off for your team Your team has turned off usage beyond what's included.",
+      stdout: "",
+    });
+    expect(message).toContain("Additional usage is off for your team");
+    expect(message).toContain("A Cursor team admin must");
+    expect(message).toContain("not because of this pull request");
   });
 });
