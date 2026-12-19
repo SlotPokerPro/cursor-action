@@ -1,7 +1,7 @@
 import { endGroup, setFailed, startGroup } from "@actions/core";
 
 import { getInputs } from "./input";
-import { maskSecret, setOutputs } from "./output";
+import { failureMessage, maskSecret, setOutputs } from "./output";
 import { runAgent } from "./runner";
 
 const exitAfterFlush = (code: number): void => {
@@ -26,10 +26,7 @@ export const run = async (): Promise<void> => {
 
     if (outputs.exitCode !== 0) {
       code = outputs.exitCode;
-      setFailed(
-        `cursor-agent exited with code ${outputs.exitCode}. ` +
-          `See the job summary for details.`
-      );
+      setFailed(failureMessage(result));
     }
   } catch (error) {
     code = 1;
